@@ -1,0 +1,1498 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MVC & .NET Core Testi (110 Soru)</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            /* Gradient arka plan */
+            background: linear-gradient(135deg, #a7f3d0 0%, #34d399 100%); 
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .quiz-container {
+            background-color: #ffffff;
+            border-radius: 1.5rem; /* Daha yuvarlak köşeler */
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2); /* Daha derin gölge */
+            width: 100%;
+            max-width: 900px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .quiz-header {
+            padding: 2rem;
+            border-bottom: 1px solid #d1fae5;
+            background-color: #ecfdf5; /* Çok açık yeşil başlık arka planı */
+            text-align: center;
+        }
+        .quiz-header h1 {
+            color: #047857; /* Koyu yeşil başlık metni */
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.05);
+        }
+        .option-btn {
+            transition: all 0.3s ease-in-out;
+            cursor: pointer;
+            border: 2px solid transparent;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+        }
+        .option-btn:hover:not(:disabled) {
+            border-color: #059669; /* Canlı yeşil çerçeve hover */
+            background-color: #d1fae5; 
+            transform: translateY(-2px); /* Hafif yukarı kalkma efekti */
+        }
+        .option-btn.correct {
+            background-color: #10b981; /* Doğru: Canlı yeşil */
+            border-color: #059669;
+            color: white;
+            font-weight: 600;
+        }
+        .option-btn.incorrect {
+            background-color: #ef4444; /* Yanlış: Canlı kırmızı */
+            border-color: #b91c1c;
+            color: white;
+            font-weight: 600;
+        }
+        .option-btn.incorrect + .option-btn[data-answer] {
+            /* Yanlış cevap seçildiğinde doğru cevabı belirtmek için yeşil yapar */
+            background-color: #d1fae5 !important;
+            border-color: #059669 !important;
+            color: #065f46 !important;
+        }
+        .quiz-footer button {
+            transition: background-color 0.2s, transform 0.1s;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .quiz-footer button:active {
+            transform: scale(0.98);
+        }
+        /* Mobile uyumluluk için font boyutlarını küçültme */
+        @media (max-width: 640px) {
+            .quiz-header h1 {
+                font-size: 1.5rem;
+            }
+            #question-text {
+                font-size: 1rem !important;
+            }
+            .option-btn {
+                font-size: 0.9rem;
+                padding: 12px 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="quiz-container" id="quiz-app">
+        
+        <!-- QUIZ HEADER -->
+        <div class="quiz-header">
+            <h1 class="text-3xl font-extrabold tracking-tight">MVC, SOLID & .NET Testi</h1>
+            <p id="question-counter" class="text-md font-medium text-gray-600 mt-2">Soru Yükleniyor...</p>
+        </div>
+
+        <!-- QUIZ BODY (Soru ve Seçenekler) -->
+        <div id="quiz-body" class="p-8 space-y-6">
+            <div class="p-5 bg-green-50 border-l-4 border-green-500 rounded-lg shadow-sm">
+                <p id="question-text" class="text-xl font-semibold text-gray-800">Soru Metni Yükleniyor...</p>
+            </div>
+            
+            <ul id="options-list" class="space-y-4">
+                <!-- Seçenekler buraya JavaScript ile yüklenecek -->
+            </ul>
+        </div>
+        
+        <!-- SONUÇ EKRANI -->
+        <div id="score-container" class="p-10 text-center space-y-8 hidden">
+            <h2 class="text-5xl font-extrabold text-green-700">🎉 Test Tamamlandı!</h2>
+            <p id="score-text" class="text-3xl font-bold text-gray-800">Doğru: 0 / Yanlış: 0</p>
+            <p id="grade-text" class="text-2xl font-medium text-gray-600"></p>
+            <button id="restart-btn" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-4 px-8 rounded-full shadow-xl transition duration-150 ease-in-out transform hover:scale-105">
+                Tekrar Başla
+            </button>
+        </div>
+
+        <!-- QUIZ FOOTER (Geri Bildirim ve İlerleme) -->
+        <div class="quiz-footer flex justify-between items-center p-6 bg-gray-50 border-t border-gray-200">
+            <span id="feedback-text" class="text-base font-semibold"></span>
+            <button id="next-btn" class="bg-green-600 hover:bg-green-700 text-white font-semibold py-3 px-6 rounded-lg shadow-md focus:outline-none focus:ring-4 focus:ring-green-500 focus:ring-opacity-50 hidden">
+                Sonraki Soru
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // PDF'ten çıkarılan tüm sorular ve cevapları
+        const questions = [
+            {
+                question: "Soru 1: MVC Routing mekanizması, gelen bir URL'yi doğru Controller ve Action (metot) ile eşleştirirken hangi temel prensibi esas alır ve eşleşme bulunamazsa ne tepki verir?",
+                options: {
+                    "A": "URL'deki parametreler Action metot parametreleriyle eşleşmelidir; eşleşme yoksa Action metodu çalıştırılmaz.",
+                    "B": "Route Engine, Route Tablo'sundaki kuralları rastgele kontrol eder ve eşleşme yoksa varsayılan Controller/Action'ı çalıştırır.",
+                    "C": "Route Engine, URL'yi segmentlere ayırır, Route Tablo'sundaki kuralları yukarıdan aşağıya sırayla kontrol eder; ilk eşleşen kural çalışır ve eşleşme yoksa HTTP 404 Hatası döner.",
+                    "D": "Yalnızca statik URL'ler için eşleşme arar, dinamik parametreler için Action metodu çalıştırıldıktan sonra Model'e yönlendirme yapar.",
+                    "E": "Route Matcher, Controller ve Action'ı belirledikten sonra, parametreleri Action Execution aşamasında işler ve eşleşme yoksa View Engine'i çağırır."
+                },
+                answer: "C"
+            },
+            {
+                question: "Soru 2: Bir MVC uygulamasında tanımlanan yönlendirme (Route) kuralları ile ilgili olarak, \"Eşleşme Sırası\" prensibinin en kritik sonucu ve doğru kural uygulaması aşağıdakilerden hangisidir?",
+                options: {
+                    "A": "Tüm Route'lar, genelden özele doğru sıralanmalıdır ki, Route Engine dinamik parametreleri doğru yakalayabilsin.",
+                    "B": "Route Table içindeki Route'lar yukarıdan aşağıya sırayla kontrol edilir; ilk eşleşen kural çalıştırılır; bu nedenle özel (spesifik) Route'lar yukarıda, genel Route'lar en altta olmalıdır.",
+                    "C": "RouteConfig.cs içinde tanımlanan kuralların sırası önemli değildir, Route Matcher her zaman en uygun eşleşmeyi bulur.",
+                    "D": "{} içinde tanımlanan dinamik parametreler ({id gibi) zorunludur ve UrlParameter. Optional ile dahi opsiyonel hale getirilemez.",
+                    "E": "Custom (Özel) Route'lar, daima Default Route kuralının altına tanımlanmalıdır"
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 3: Model-View-Controller (MVC) mimari deseninin temel amacı ve sağladığı en önemli avantaj nedir?",
+                options: {
+                    "A": "Uygulama güvenliğini en üst düzeye çıkarmak için tüm iş mantığını View katmanında izole etmek.",
+                    "B": "Controller'ın Model ve View ile doğrudan iletişimini zorunlu kılarak sistemi hızlandırmak.",
+                    "C": "Uygulama bileşenlerini Model-View-Controller olmak üzere üç katmana ayırmak ve bu sayede sunum katmanı ile iş mantığı arasındaki bağımlılığı azaltarak kodun daha esnek, yeniden kullanılabilir ve yönetilebilir olmasını sağlamak.",
+                    "D": "Yalnızca web geliştirme alanında kullanılmak ve diğer mimarilere (MVP, MVVM) izin vermemek.",
+                    "E": "View'ın, işlenmiş verileri alıp, son sunumu hazırlamadan doğrudan kullanıcıya göndermesini sağlamak."
+                },
+                answer: "C"
+            },
+            {
+                question: "Soru 4: ASP.NET Core MVC İstek Yaşam Döngüsü'nün (Request Life Cycle) aşamaları sırasıyla düşünüldüğünde, Controller aşamasından hemen sonra hangi aşama gerçekleşir ve bu aşamada Action metotlarının temel görevi nedir?",
+                options: {
+                    "A": "Result Execution: Action metodundan dönen verinin (ViewResult veya Data) HTML'e render edilip edilmeyeceği sürecini yönetir.",
+                    "B": "View Engine: Razor gibi motorlarla View'ı seçer, derler ve HTML'e çevirip Response aşamasına hazırlar.",
+                    "C": "Routing: Gelen URL'yi analiz eder ve Controller'ı bulur.",
+                    "D": "Action Execution: Action Invoker ile Controller içerisindeki uygun Action metodunu bulur, HTTP isteğinden gelen verileri bu metodun parametrelerine eşler ve Model'e veri talep eder/gönderir.",
+                    "E": "Response: HTML'e çevrilmiş son verinin HTTP üzerinden kullanıcıya gösterilmesini sağlar."
+                },
+                answer: "D"
+            },
+            {
+                question: "Soru 5: Model, View ve Controller bileşenlerinin \"Sorumlulukların Ayrılması (Separation of Concerns)\" prensibine göre birbirinden net şekilde ayrılmış olmasının, bir yazılım projesine sağladığı en önemli operasyonel fayda nedir?",
+                options: {
+                    "A": "Sadece View katmanında yapılan değişikliklerin Controller ve Model'deki kodları doğrudan etkilemesi.",
+                    "B": "Projenin kaynak kodunda kod tekrarını artırarak güvenlik açığı oluşturması.",
+                    "C": "Model ve Controller'ın UI'dan bağımsız birim testlerinin kolayca yazılabilmesi ve farklı geliştiricilerin paralel olarak Model, View ve Controller üzerinde çalışabilmesi.",
+                    "D": "View'ların HTML, CSS ve JavaScript kullanma zorunluluğunun ortadan kalkması.",
+                    "E": "Yönlendirme (Routing) mekanizması sayesinde, tarayıcıların otomatik olarak SEO dostu (temiz) URL'ler oluşturması"
+                },
+                answer: "C"
+            },
+            {
+                question: "Soru 6: AngularJS'in MVC/MVW mimarisinde Controller'ın temel sorumlulukları arasında aşağıdakilerden hangisi bulunmaz?",
+                options: {
+                    "A": "Uygulamanın verilerini ve iş kurallarını (doğrulama, hesaplama vb.) yönetmek.",
+                    "B": "View'ın görüntüleyeceği veriyi Model'e yüklemek.",
+                    "C": "Kullanıcı etkileşimlerini (buton tıklamaları, form gönderimleri) yönetmek.",
+                    "D": "Model (\$scope) ve View arasındaki aracı görevi görmek.",
+                    "E": "İş mantığını çalıştırmak (genellikle Services aracılığıyla)."
+                },
+                answer: "A"
+            },
+            {
+                question: "Soru 7: Bir Spring uygulamasında, istemciden gelen bir HTTP isteği (örneğin, bir ürün detayını getirme) katmanlar arasında belirli bir sırayı takip eder. Bu isteğin işleniş sırası aşağıdakilerden hangisinde doğru olarak verilmiştir?",
+                options: {
+                    "A": "İstek doğrudan Repository katmanına ulaşır, veritabanından veri alınır ve sonuç Controller aracılığıyla Service katmanına gönderilir.",
+                    "B": "İstek önce Controller'a gelir, Controller iş mantığı için Service katmanını çağırır, Service katmanı da veritabanı işlemleri için Repository katmanını kullanır.",
+                    "C": "İstek önce Controller'a gelir ve Controller, veritabanı işlemlerini gerçekleştirmek için doğrudan Repository katmanını çağırır.",
+                    "D": "İstek Service katmanına gelir, Service katmanı isteği Controller'a yönlendirir, Controller da veriyi Repository'den alır.",
+                    "E": "İstek önce View katmanına gelir, View bu isteği Controller'a iletir, Controller Service'i çağırır ve Service veriyi Repository'den alır."
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 8: Aşağıda bir film listesi isteği sürecinde MVC (Model-View-Controller) yapısının adımları karışık olarak verilmiştir. 1-Controller, Model'den filmlerin listesini alır ve View'den bu listeyi kullanıcıya sunmasını ister. 2-Kullanıcı, web tarayıcısı veya mobil uygulama üzerinden film listesini görmek istediğini belirtir. 3-View, oluşturduğu film listesini HTML olarak Controller'a gönderir. 4-Model, veritabanını sorgular ve filmlerin listesini Controller'a döndürür. 5-Controller, film listesini almak için Model'e istek gönderir. 6-Controller, View'den gelen HTML çıktısını kullanıcıya geri gönderir. Bu adımların doğru sıralaması aşağıdakilerden hangisidir?",
+                options: {
+                    "A": "2 → 5 → 4 → 1 → 3 → 6",
+                    "B": "2 → 1 → 5 → 4 → 3 → 6",
+                    "C": "1 → 2 → 4 → 5 → 3 → 6",
+                    "D": "5 → 2 → 1 → 4 → 3 → 6",
+                    "E": "2 → 5 → 1 → 4 → 6 → 3"
+                },
+                answer: "A"
+            },
+            {
+                question: "Soru 9: Flask'ı Django gibi tam teşekküllü (batteries-included) framework'lerden ayıran temel özellik ve bunun MVC (Model-View-Controller) mimarisine yansıması aşağıdakilerden hangisidir?",
+                options: {
+                    "A": "Flask, katı bir MVC yapısını zorunlu kılar ve sadece kendi yerleşik ORM'i (Object-Relational Mapper) ile çalışmaya izin verir.",
+                    "B": "Flask, Node.js gibi asenkron yapısıyla tek bir thread üzerinde çalışır ve bu sayede G/Ç işlemlerinde performans artışı sağlar.",
+                    "C": "Flask, bir mikro framework olarak gelir; ORM veya veritabanı tercihi dayatmaz, bu sayede geliştiriciye MVC bileşenlerini serbestçe seçme özgürlüğü tanır.",
+                    "D": "Flask, sadece API geliştirmek için tasarlanmıştır ve sunucu tarafında HTML (View) oluşturma yeteneğine sahip değildir.",
+                    "E": "Flask'ta Controller rolü, Model'den tamamen ayrı bir sunucu tarafından yönetilirken, görünüm fonksiyonları sadece routing (yönlendirme) yapar."
+                },
+                answer: "C"
+            },
+            {
+                question: "Soru 10: Django'nun \"MTV\" mimarisinde View bileşeninin görevi aşağıdakilerden hangisidir?",
+                options: {
+                    "A": "Kullanıcıdan gelen istekleri alır, gerekli veriyi Model'den çeker ve uygun Template'i döndürür.",
+                    "B": "Veritabanı bağlantılarını kurar ve sorguları yönetir.",
+                    "C": "HTML çıktısını doğrudan oluşturur ve tarayıcıya gönderir.",
+                    "D": "Uygulamanın görsel tasarımını ve CSS dosyalarını yönetir.",
+                    "E": "Yönlendirmeleri (URL routing) otomatik olarak gerçekleştirir."
+                },
+                answer: "A"
+            },
+            {
+                question: "Soru 11: Bir Kullanici sınıfı, kullanıcı kimlik doğrulama, profil verilerini yönetme ve şifre şifreleme işlemlerini yapmaktadır. Single Responsibility (SRP) bağlamında bu sınıfı en iyi tanımlayan ifade aşağıdakilerden hangisidir?",
+                options: {
+                    "A": "Sınıf, tüm sorumluluklar kullanıcıyla ilgili olduğu için SRP'ye uymaktadır.",
+                    "B": "Sınıf, değişmek için birden fazla nedeni olduğu için SRP'yi ihlal etmektedir.",
+                    "C": "Sınıf, kullanıcıyla ilgili tüm işlevleri kapsadığı için SRP'ye uymaktadır ve bu iyi bir pratiktir.",
+                    "D": "Sınıf, yalnızca her bir sorumluluğa ait metotlar public ise SRP'yi ihlal eder.",
+                    "E": "Sınıf, küçük ölçekli bir uygulamada olduğu sürece SRP'ye uymaktadır."
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 12: Single Responsibility Principle'ın doğru tanımı aşağıdakilerden hangisidir?",
+                options: {
+                    "A": "Bir sınıf yalnızca tek bir metot içermelidir.",
+                    "B": "Bir sınıf değişmek için yalnızca tek bir nedene sahip olmalıdır.",
+                    "C": "Bir sınıf sadece tek bir pakette yer almalıdır.",
+                    "D": "Bir sınıf yalnızca veri tutmalı, davranış içermemelidir.",
+                    "E": "Public metot sayısı 5'i geçmemelidir."
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 13: Bir EmailService sınıfı; SMTP yapılandırmasını okumak, şablonları render etmek ve e-postayı göndermekten sorumludur. Buna göre Single Responsibility Principle'ı en iyi uygulayan düzenleme hangisidir?",
+                options: {
+                    "A": "Tüm görevleri EmailService içinde private metotlara bölmek.",
+                    "B": "TemplateRenderer ve MailTransport gibi ayrı sınıflar oluşturup EmailService'e bağımlılık enjeksiyonu ile vermek.",
+                    "C": "EmailService'i static yaparak ortak kullanım sağlamak.",
+                    "D": "Tüm e-posta türleri için if/else zinciri eklemek.",
+                    "E": "Konfigürasyon okumayı doğrudan Environment değişkenleriyle EmailService içinde yapmak."
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 14: Aşağıdakilerden hangisi Single Responsibility Principle'a uygun bir örnektir?",
+                options: {
+                    "A": "UserManager sınıfı hem kullanıcı girişini hem de raporlamayı yapıyor.",
+                    "B": "InvoicePrinter yalnızca faturaları yazdırma işinden sorumlu.",
+                    "C": "DatabaseHandler sınıfı hem veritabanına bağlanıyor hem de e-posta gönderiyor.",
+                    "D": "OrderService hem sipariş yönetiyor hem de kullanıcı şifrelerini şifreliyor.",
+                    "E": "NotificationService hem bildirim gönderiyor hem de müşteri verilerini güncelliyor."
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 15: Bir sınıfın Single Responsibility'e aykırı olduğuna işaret eden durum aşağıdakilerden hangisidir?",
+                options: {
+                    "A": "Sınıf çok fazla satır kod içeriyorsa.",
+                    "B": "Sınıf yalnızca bir aktörün ihtiyaçlarına göre değişiyorsa.",
+                    "C": "Sınıfın birden fazla farklı sebepten ötürü değişme ihtimali varsa.",
+                    "D": "Sınıfta yalnızca tek bir public metot varsa.",
+                    "E": "Sınıf aynı pakette birden fazla sınıfla birlikteyse."
+                },
+                answer: "C"
+            },
+            {
+                question: "Soru 16: Open/Closed Principle'e uymanın temel faydası nedir?",
+                options: {
+                    "A": "Bir projenin ilk geliştirme süresini azaltır.",
+                    "B": "Codebase'i daha küçük ve daha kompakt hale getirir.",
+                    "C": "Yeni özellikler eklerken mevcut, test edilmiş koda yeni bug'lar ekleme riskini en aza indirir.",
+                    "D": "Unit test ihtiyacını ortadan kaldırır.",
+                    "E": "Yazılımın performanslı olmasını ve düşük memory kullanımına sahip olmasını sağlar."
+                },
+                answer: "C"
+            },
+            {
+                question: "Soru 17: Bir ödeme sistemi uygulamasında farklı ödeme yöntemleri vardır: Kredi Kartı, PayPal ve Kripto. Uygulamaya yeni bir ödeme yöntemi eklemek istiyoruz. Open/Closed Principle'a göre en doğru yaklaşım hangisidir?",
+                options: {
+                    "A": "Mevcut sınıfın içine if/else ekleyerek yeni yöntemi tanımlamak.",
+                    "B": "switch yapısına yeni bir case eklemek.",
+                    "C": "Her ödeme yöntemi için ayrı sınıf oluşturmak ve ortak bir arayüz üzerinden çalıştırmak.",
+                    "D": "Tüm ödeme yöntemlerini tek bir sınıfta toplamak.",
+                    "E": "Yeni ödeme yöntemini mevcut kodu değiştirerek eklemek."
+                },
+                answer: "C"
+            },
+            {
+                question: "Soru 18: Bir raporlama uygulamasında şu anda yalnızca PDF rapor üretiliyor. Daha sonra Excel raporu eklenmek isteniyor. Open/Closed Principle'a göre doğru yaklaşım hangisidir?",
+                options: {
+                    "A": "Mevcut PDF kodunu değiştirip içine Excel desteği eklemek.",
+                    "B": "PDF ve Excel için ayrı sınıflar oluşturup ortak bir arayüz (IReport) tanımlamak.",
+                    "C": "Rapor türünü belirlemek için switch yapısı eklemek.",
+                    "D": "Tüm rapor çeşitlerini tek bir sınıfta toplamak.",
+                    "E": "PDF sınıfına if/else ekleyerek Excel desteğini de orada sağlamak."
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 19: Open/Closed Principle'a uygun bir sistemde, yeni bir özellik eklemek için genellikle hangi yol tercih edilir?",
+                options: {
+                    "A": "Mevcut sınıfı düzenlemek.",
+                    "B": "Yeni bir sınıf veya modül eklemek.",
+                    "C": "Mevcut sınıfın private metotlarını değiştirmek.",
+                    "D": "Tüm kodu yeniden yazmak.",
+                    "E": "Enum'a yeni değer eklemek."
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 20: Bir muhasebe programında vergi hesaplama yöntemi yalnızca KDV için yazılmıştır. Daha sonra ÖTV ve Gelir Vergisi de eklenmek istenir. Open/Closed'e uygun çözüm hangisidir?",
+                options: {
+                    "A": "Mevcut vergi hesaplama kodunu değiştirip if/else ile yeni vergiler eklemek.",
+                    "B": "Kodun içine switch ekleyerek yeni vergileri kontrol etmek.",
+                    "C": "Her vergi türü için ayrı hesaplama sınıfı yazarak sisteme eklemek, mevcut vergi sınıfını değiştirmemek.",
+                    "D": "Tüm vergileri tek bir sınıfta toplamak.",
+                    "E": "Kodun tamamını yeniden yazmak."
+                },
+                answer: "C"
+            },
+            {
+                question: "Soru 21: Aşağıdakilerden hangisi Liskov Substitution Principle'ın (LSP) temel amacını en doğru şekilde açıklar?",
+                options: {
+                    "A": "Alt sınıflar, üst sınıfların tüm metotlarını gizlemelidir.",
+                    "B": "Alt sınıflar, üst sınıfların davranışlarını tamamen değiştirmelidir.",
+                    "C": "Alt sınıflar, üst sınıfların yerine kullanılabilmelidir.",
+                    "D": "Alt sınıflar yalnızca kendi özel metotlarını kullanmalıdır.",
+                    "E": "Alt sınıflar, üst sınıflardan türetilmemelidir."
+                },
+                answer: "C"
+            },
+            {
+                question: "Soru 22: Bir yazılımda, türetilmiş (alt) bir sınıfın nesnesi, üst sınıfın nesnesi yerine geçtiğinde sistemin davranışı değişiyorsa hangi prensip ihlal edilmiştir?",
+                options: {
+                    "A": "Open/Closed Principle",
+                    "B": "Interface Segregation Principle",
+                    "C": "Dependency Inversion Principle",
+                    "D": "Liskov Substitution Principle",
+                    "E": "Single Responsibility Principle"
+                },
+                answer: "D"
+            },
+            {
+                question: "Soru 23: Liskov Substitution prensibine göre, alt sınıfın üst sınıf yerine kullanılabilmesi için aşağıdakilerden hangisi sağlanmalıdır?",
+                options: {
+                    "A": "Alt sınıf, üst sınıfın metodlarını tamamen yeniden yazmalıdır.",
+                    "B": "Alt sınıf, üst sınıfın davranışını bozmayacak şekilde genişletmelidir.",
+                    "C": "Alt sınıf, üst sınıfın bütün metotlarını gizlemelidir.",
+                    "D": "Alt sınıf, sadece kendi veri alanlarını kullanmalıdır.",
+                    "E": "Alt sınıf, üst sınıfın yapıcı (constructor) metodunu devre dışı bırakmalıdır."
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 24: Aşağıdaki durumlardan hangisi Liskov Substitution Principle'a aykırı bir örnektir?",
+                options: {
+                    "A": "\"Dikdörtgen\" sınıfından türeyen \"Kare\" sınıfının, dikdörtgenin genişlik ve yükseklik özelliklerini farklı davranışlarla değiştirmesi",
+                    "B": "\"Araç\" sınıfından türeyen \"Otomobil\" sınıfının, hız ve yakıt özelliklerini aynı şekilde kullanması",
+                    "C": "\"Kuş\" sınıfından türeyen \"Serçe\" sınıfının, uçma metodunu aynı şekilde çalıştırması",
+                    "D": "\"Hayvan\" sınıfından türeyen \"Kedi\" sınıfının, ses çıkarma metodunu genişletmesi",
+                    "E": "\"Personel\" sınıfından türeyen \"Yönetici\" sınıfının, maaş hesaplama metoduna ek prim eklemesi"
+                },
+                answer: "A"
+            },
+            {
+                question: "Soru 25: Liskov Substitution Principle'ın yazılım tasarımına sağladığı en önemli avantaj aşağıdakilerden hangisidir?",
+                options: {
+                    "A": "Kodun test edilebilirliğini azaltır.",
+                    "B": "Kodun yeniden kullanılabilirliğini ve genişletilebilirliğini artırır.",
+                    "C": "Kodun bağımlılığını artırır.",
+                    "D": "Kodun okunabilirliğini azaltır.",
+                    "E": "Kodun çalışma hızını düşürür."
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 26: Aşağıdakilerden hangisi Interface Segregation Principle (ISP) ilkesinin amacını en doğru şekilde açıklar?",
+                options: {
+                    "A": "Sınıfların sadece tek bir sorumluluğa sahip olmasını sağlar.",
+                    "B": "Arayüzlerin tek bir amaca hizmet edecek şekilde tasarlanmasını önerir.",
+                    "C": "Kodun açık-kapalı prensibine uygun olmasını sağlar.",
+                    "D": "Yüksek seviye sınıfların düşük seviye sınıflara bağımlılığını ortadan kaldırır.",
+                    "E": "Sınıfların birbirini miras almasını kolaylaştırır."
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 27: Aşağıdaki durumlardan hangisi ISP ihlali sayılır?",
+                options: {
+                    "A": "Bir interface içinde birden fazla bağımsız işlevin tanımlanması.",
+                    "B": "Bir sınıfın birden fazla interface'i implement etmesi.",
+                    "C": "Interface'lerin birbirinden kalıtım alması.",
+                    "D": "Bir sınıfın interface içindeki tüm metotları kullanması.",
+                    "E": "Interface'lerin abstract class'lardan türetilmesi."
+                },
+                answer: "A"
+            },
+            {
+                question: "Soru 28: Aşağıdaki kodlardan hangisi ISP prensibine uygundur?",
+                options: {
+                    "A": "interface Animal { void fly(); void run(); void bark(); }",
+                    "B": "interface Flyable { void fly(); } interface Runnable { void run(); } interface Barkable { void bark(); }",
+                    "C": "interface Animal { void move(); void eat(); }",
+                    "D": "interface Animal { void sound(); void fly(); void swim(); }",
+                    "E": "interface Animal extends Runnable, Flyable {}"
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 29: Interface Segregation Principle'ın yazılım geliştirmede sağladığı avantajlardan biri aşağıdakilerden hangisidir?",
+                options: {
+                    "A": "Sınıflar sadece ihtiyaç duydukları metotları uygular.",
+                    "B": "Tüm metotlar tek bir yerde toplanır, yönetim kolaylaşır.",
+                    "C": "Kodun hızı artar, bellek kullanımı azalır.",
+                    "D": "Tüm sınıflar aynı interface'i kullanarak daha az kod yazar.",
+                    "E": "Soyutlama ihtiyacı ortadan kalkar."
+                },
+                answer: "A"
+            },
+            {
+                question: "Soru 30: Bir \"TV kumandası\" sınıfının içinde \"müzik sistemi\" ve \"klima\" kontrol metotlarının da bulunması durumunda aşağıdakilerden hangisi doğrudur?",
+                options: {
+                    "A": "Bu tasarım ISP'ye uygundur çünkü çok işlevlidir.",
+                    "B": "ISP'ye uygundur çünkü tüm cihazlar aynı arayüzü kullanır.",
+                    "C": "ISP'ye aykırıdır çünkü arayüz fazla sorumluluk üstlenmiştir.",
+                    "D": "ISP'ye uygundur çünkü sınıf tüm metotları boş olarak tanımlar.",
+                    "E": "ISP'yi ihlal etmez çünkü soyutlama yapılmamıştır."
+                },
+                answer: "C"
+            },
+            {
+                question: "Soru 31: Aşağıdakilerden hangisi Dependency Inversion Principle (DIP) ilkesinin temel fikrini en doğru şekilde açıklar?",
+                options: {
+                    "A": "Sınıflar birbirine doğrudan bağımlı olmalıdır.",
+                    "B": "Yüksek seviye sınıflar düşük seviye sınıflara bağımlı olmamalıdır, her ikisi de soyutlamalara bağlı olmalıdır.",
+                    "C": "Alt sınıflar üst sınıfların tüm metotlarını miras almalıdır.",
+                    "D": "Sınıflar yalnızca ihtiyaç duydukları arayüzleri implement etmelidir.",
+                    "E": "Kodda değişiklik yapılmadan yeni özellikler eklenebilmelidir."
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 32: Aşağıdaki kod parçasını inceleyiniz: public class Email { public void sendEmail() { System.out.println(\"Email gönderildi.\"); } } public class SMS { public void sendSMS() { System.out.println(\"SMS gönderildi.\"); } } public class Notification { private Email email = new Email(); private SMS sms = new SMS(); public void sender() { email.sendEmail(); sms.sendSMS(); } } Bu yapı hakkında aşağıdakilerden hangisi doğrudur?",
+                options: {
+                    "A": "Kod Dependency Inversion Principle'a uygundur çünkü soyutlamalar kullanılmıştır.",
+                    "B": "Kod Dependency Inversion Principle'ı ihlal etmektedir çünkü Notification sınıfı doğrudan somut sınıflara bağımlıdır.",
+                    "C": "Kod tamamen arayüzlerden oluştuğu için DIP'e uygundur.",
+                    "D": "Kod OCP'ye aykırıdır ama DIP'e uygundur.",
+                    "E": "Kodda herhangi bir bağımlılık ilişkisi yoktur."
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 33: Aşağıdaki yapı DIP'e en uygun olan seçenektir?",
+                options: {
+                    "A": "public class Notification { private Email email = new Email(); }",
+                    "B": "public class Notification { private SMS sms = new SMS(); }",
+                    "C": "public class Notification { private List<Message> messages; }",
+                    "D": "public class Email { public void sendEmail(){}}",
+                    "E": "public class SMS { public void sendSMS(){} }"
+                },
+                answer: "C"
+            },
+            {
+                question: "Soru 34: Dependency Inversion Principle'ın sağladığı faydalardan biri değildir?",
+                options: {
+                    "A": "Kodun esnekliğini artırır.",
+                    "B": "Yeni alt seviye modüllerin eklenmesini kolaylaştırır.",
+                    "C": "Test edilebilirliği artırır.",
+                    "D": "Yüksek seviye sınıfların alt seviyelere doğrudan bağımlı olmasını sağlar.",
+                    "E": "Bakımı kolaylaştırır."
+                },
+                answer: "D"
+            },
+            {
+                question: "Soru 35: Aşağıdaki kod parçasını inceleyiniz: public class TVPlug { System.out.println(\"TV prize takıldı.\"); public void plugin() { } } public class Power Outlet { private TVPlug tvPlug = new TVPlug(); public void connect() { tvPlug.plugin(); } } Bu yapı hangi durumu ifade eder?",
+                options: {
+                    "A": "DIP'e uygundur çünkü yalnızca tek bir cihaz bağlıdır.",
+                    "B": "DIP'e aykırıdır çünkü PowerOutlet sınıfı somut TVPlug sınıfına doğrudan bağımlıdır.",
+                    "C": "DIP'e uygundur çünkü soyutlama yapılmamıştır.",
+                    "D": "DIP'e uygundur çünkü kod sade yazılmıştır.",
+                    "E": "DIP'e aykırı değildir çünkü tek bir nesne kullanılmıştır."
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 36: Bir action metodunun geri dönüş tipi olarak IActionResult kullanmanın, ActionResult'a kıyasla test edilebilirlik (testability) açısından ne gibi avantajları ve dezavantajları vardır?",
+                options: {
+                    "A": "IActionResult test edilemez, ActionResult kolayca test edilebilir.",
+                    "B": "IActionResult bir arayüz olduğu için testlerde \"mock\" (taklit) nesneler oluşturmayı kolaylaştırır (avantaj). Ancak, metodun tam olarak ne döndürdüğünü anlamak için sonucun türünü kontrol etmek gerekir (dezavantaj).",
+                    "C": "ActionResult testlerde daha esnektir, çünkü somut bir sınıftır.",
+                    "D": "İkisi arasında test edilebilirlik açısından hiçbir fark yoktur.",
+                    "E": "IActionResult kullanmak, derleme zamanında (compile-time) tip hatalarının yakalanmasını zorlaştırır, bu yüzden sadece birim testlerinde (unit tests) değil, entegrasyon testlerinde kullanılmalıdır."
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 37: Authorization Filters, bir action metodunun en başında çalışır. Neden yetkilendirme kontrolü, Action Filter gibi diğer filtrelerden veya metodun kendi içindeki mantıktan önce yapılmalıdır?",
+                options: {
+                    "A": "Yetkilendirme en az önemli adımdır, bu yüzden en sonda yapılmalıdır.",
+                    "B": "Yetkisiz bir kullanıcının gereksiz yere action metodunu veya diğer filtreleri çalıştırarak sunucu kaynaklarını tüketmesini en başından engellemek hem güvenlik hem de performans açısından kritiktir.",
+                    "C": "Bu sadece bir varsayılan ayardır ve sıranın bir önemi yoktur.",
+                    "D": "Action Filter'lar yetkilendirme yapmak için daha uygundur.",
+                    "E": "Yetkilendirme filtresi, diğer filtrelerin çalışabilmesi için gerekli olan kullanıcı oturum bilgilerini (session data) oluşturmak zorundadır, bu yüzden ilk çalışır."
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 38: Önbellekleme (Caching) stratejisi uygulamak için hangi filtre türünü kullanmak en mantıklısıdır?",
+                options: {
+                    "A": "Exception Filter, çünkü hataları önbellekler.",
+                    "B": "Authorization Filter, çünkü sadece yetkili kullanıcıların sonuçları önbelleklenmelidir.",
+                    "C": "Action Filter. OnAction Executing içinde önbellekte sonuç var mı diye kontrol edilir, varsa sonuç doğrudan basılır ve action kısa devre yaptırılır. Yoksa, OnActionExecuted içinde action'ın ürettiği sonuç önbelleğe alınır.",
+                    "D": "Result Filter, çünkü sadece sonuçlar önbelleklenir.",
+                    "E": "Resource Filter, çünkü önbellekleme işlemi model binding'den (model bağlama) bile önce yapılarak maksimum performans sağlanmalıdır, Action Filter bu konuda geç kalır."
+                },
+                answer: "C"
+            },
+            {
+                question: "Soru 39: Bir action metodu async Task<IActionResult> olarak tanımlandığında, filtrelerin çalışma şekli nasıl değişir?",
+                options: {
+                    "A": "Filtreler çalışmaz, asenkron metotlar filtreleri desteklemez.",
+                    "B": "Filtrelerin de IAsyncActionFilter gibi asenkron arayüzleri implemente etmesi gerekir. Bu, I/O gibi uzun süren işlemlerde thread'i bloklamadan uygulamanın daha fazla isteğe yanıt vermesini sağlayarak ölçeklenebilirliği artırır.",
+                    "C": "Her şey senkron olarak çalışmaya devam eder, bir değişiklik olmaz.",
+                    "D": "Sadece Result Filter'lar asenkron çalışabilir.",
+                    "E": "Asenkron action metotlar, filtrelerin sadece HTTP başlıklarını (headers) manipüle etmesine izin verir, gövde (body) içeriğini değiştiremez."
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 40: HttpUnauthorized Result (401) ile ForbidResult (403) arasındaki fark nedir?",
+                options: {
+                    "A": "401 \"Bulunamadı\", 403 \"Yasaklandı\" demektir.",
+                    "B": "401, kullanıcının kimliğini doğrulamadığını (login olmadığını) belirtir ve genellikle login sayfasına yönlendirme ile sonuçlanır. 403 ise, kullanıcının kimliğinin doğrulandığını (login olduğunu) ancak erişmeye çalıştığı kaynak için yetkisi olmadığını belirtir.",
+                    "C": "İkisi de aynı anlama gelir ve birbirinin yerine kullanılabilir.",
+                    "D": "403 \"Sunucu Hatası\", 401 \"Yetkisiz\" demektir.",
+                    "E": "401, oturumun süresinin dolduğunu belirtir, 403 ise kullanıcının parolasının yanlış olduğunu belirtir."
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 41: Action Filter'lar bir isteğin yaşam döngüsünün hangi noktalarında tetiklenir?",
+                options: {
+                    "A": "Sadece action metodu çalıştıktan sonra.",
+                    "B": "Sadece action metodu çalışmadan önce.",
+                    "C": "Action metodu çalışmadan hemen önce ve çalıştıktan hemen sonra.",
+                    "D": "Sadece bir hata oluştuğunda.",
+                    "E": "Pre-Action Filters, Post-Action Filters, Security Filters, Rendering Filters"
+                },
+                answer: "C"
+            },
+            {
+                question: "Soru 42: ASP.NET MVC yapısındaki dört temel filtre türü nelerdir?",
+                options: {
+                    "A": "Authentication, Logging, Caching, Validation",
+                    "B": "Action Filters, Result Filters, Authorization Filters, Exception Filters",
+                    "C": "Request Filters, Response Filters, Controller Filters, View Filters",
+                    "D": "Global Filters, Local Filters, Admin Filters, User Filters",
+                    "E": "Pre-Action Filters, Post-Action Filters, Security Filters, Rendering Filters"
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 43: OnAction Executing ve OnActionExecuted metotları arasındaki fark nedir?",
+                options: {
+                    "A": "OnActionExecuting action bittikten sonra, OnActionExecuted başlamadan önce çalışır.",
+                    "B": "OnActionExecuting action başlamadan önce, OnAction Executed bittikten sonra çalışır.",
+                    "C": "İkisi de aynı anda çalışır.",
+                    "D": "OnActionExecuting sadece GET, OnActionExecuted sadece POST isteklerinde çalışır.",
+                    "E": "OnActionExecuting asenkron çalışır, OnActionExecuted ise sadece senkron çalışır"
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 44: ASP.NET MVC'de filtreler (filters) ne amaçla kullanılır?",
+                options: {
+                    "A": "Sadece veritabanı sorgularını optimize etmek için.",
+                    "B": "Projenin çalışması sırasında belirli aşamalarda (action öncesi/sonrası gibi) araya girerek belirli işlemleri (yetkilendirme, loglama vb.) gerçekleştirmek için.",
+                    "C": "Sadece HTML, CSS ve JavaScript dosyalarını sıkıştırmak için.",
+                    "D": "Kullanıcı arayüzünü daha hızlı render etmek için.",
+                    "E": "Controller'ın bağlı olduğu View (görünüm) dosyasını dinamik olarak değiştirmek için."
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 45: Controller nedir?",
+                options: {
+                    "A": "Veritabanı yönetim sistemi",
+                    "B": "Web sayfasının tasarım dosyası",
+                    "C": "Kullanıcı isteklerini karşılayan ve işleyen bileşen",
+                    "D": "İnternet tarayıcısı",
+                    "E": "Sunucu bilgisayarı"
+                },
+                answer: "C"
+            },
+            {
+                question: "Soru 46: MVC mimarisinde Controller'ın sorumlu olduğu görev nedir?",
+                options: {
+                    "A": "Model ile View arasında bağlantı kurmak",
+                    "B": "Sadece HTML tasarımı yapmak",
+                    "C": "Sadece veri depolamak",
+                    "D": "Sunucuyu başlatmak",
+                    "E": "İnternet hızını artırmak"
+                },
+                answer: "A"
+            },
+            {
+                question: "Soru 47: ASP.NET MVC'de Controller sınıfının adlandırılması hangi kurala uymalıdır?",
+                options: {
+                    "A": "WebController olmalı",
+                    "B": "Sınıf adı + Controller eki olmalı",
+                    "C": "Sadece İngilizce kelimeler kullanılmalı",
+                    "D": "Çok kısa isimler verilmeli",
+                    "E": "Hiç bir kural yok"
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 48: Bir bankacılık uygulamasında hesap sahibi para çekmek istediğinde, güvenlik açısından Controller hangi adımları izlemesi gerekir?",
+                options: {
+                    "A": "Sadece para çekme işlemini yapıp biter",
+                    "B": "Kullanıcı doğrulaması yapar → Model aracılığıyla işlemi gerçekleştirir sonucu View'e gönderir",
+                    "C": "Kullanıcıdan şifre istemeden işlemi gerçekleştirir",
+                    "D": "İşlem kaydını tutmaz",
+                    "E": "Başka kullanıcıların hesaplarına erişim sağlar"
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 49: Bir video izleme platformunda yeni kullanıcı kaydı sırasında hatalı veri girilirse, Controller hangi işlemi yapmalıdır?",
+                options: {
+                    "A": "Hatayı görmezden gelir ve kaydı tamamlar",
+                    "B": "Veritabanını siler",
+                    "C": "Hata mesajını yakalar, View'e hata bildirimi gönderir ve kaydı tamamlamaz",
+                    "D": "Sistemin tamamını kapatır",
+                    "E": "Tüm verileri random olarak kaydeder"
+                },
+                answer: "C"
+            },
+            {
+                question: "Soru 50: ASP.NET MVC'de ActionResult nedir?",
+                options: {
+                    "A": "Sadece HTML sayfası döndüren bir sınıf",
+                    "B": "Controller action'larının döndürebileceği sonuç türlerinin temel sınıfı",
+                    "C": "Veritabanı bağlantısını kuran bir sınıf",
+                    "D": "Kullanıcı girdisini doğrulayan bir araç",
+                    "E": "Tarayıcının cache belleğini temizleyen bir metod"
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 51: Bir mobil uygulama geliştiricisi, iOS ve Android uygulamalarına aynı anda veri göndermek istiyor. ActionResult'ın hangi türü bu amaçla kullanılmalıdır?",
+                options: {
+                    "A": "ViewResult - her iki platforma HTML gönderir",
+                    "B": "FileResult - sadece dosya indirme sağlar",
+                    "C": "JsonResult - her iki platform tarafından okunabilecek veri formatı döndürür",
+                    "D": "RedirectResult - uygulamaları başka sayfaya yönlendirir",
+                    "E": "ContentResult - şifreli veri gönderir"
+                },
+                answer: "C"
+            },
+            {
+                question: "Soru 52: Bir haber sitesinin arama fonksiyonunda, kullanıcı \"spor\" yazıp aratıyor. Bu işlem sonrasında sistem yeni bir URL (/Haber/Arama?kelime=spor) oluşturuyorsa, hangi ActionResult türü kullanılmış olabilir?",
+                options: {
+                    "A": "ViewResult - yeni sayfayı render eder",
+                    "B": "JsonResult - JSON veri döndürür",
+                    "C": "RedirectResult - yeni URL'ye yönlendirir",
+                    "D": "FileResult - PDF rapor indir sağlar",
+                    "E": "ContentResult - sadece text gösterir"
+                },
+                answer: "C"
+            },
+            {
+                question: "Soru 53: Authorization filtresi hangi aşamada devreye girer?",
+                options: {
+                    "A": "Action method çalıştıktan sonra",
+                    "B": "Result filtresi tamamlandıktan sonra",
+                    "C": "Action method çalışmadan önce",
+                    "D": "Exception oluştuğunda",
+                    "E": "Controller başlatıldığında"
+                },
+                answer: "C"
+            },
+            {
+                question: "Soru 54: Authentication ve Authorization farkı aşağıdakilerden hangisidir?",
+                options: {
+                    "A": "Authentication yetkilendirme yapar, Authorization kimlik doğrular.",
+                    "B": "Authentication ne yapabileceğini belirler, Authorization kim olduğunu doğrular.",
+                    "C": "Authentication kim olduğunu doğrular, Authorization ne yapabileceğini belirler.",
+                    "D": "İkisi de aynı işlemi yapar.",
+                    "E": "Sadece API'lerde kullanılır."
+                },
+                answer: "C"
+            },
+            {
+                question: "Soru 55: Exception filtresi hangi durumda çalışır?",
+                options: {
+                    "A": "Action başlamadan önce",
+                    "B": "Her zaman",
+                    "C": "Sadece hata oluştuğunda",
+                    "D": "Result hazırlanırken",
+                    "E": "Controller yüklenirken"
+                },
+                answer: "C"
+            },
+            {
+                question: "Soru 56: Filtrelerin çalışma sırası aşağıdakilerden hangisidir?",
+                options: {
+                    "A": "Action → Authorization → Result",
+                    "B": "Authorization → Action → Result",
+                    "C": "Result → Action → Authorization",
+                    "D": "Exception → Authorization → Action",
+                    "E": "Action → Result → Authorization"
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 57: Global-level filtrelerin temel özelliği nedir?",
+                options: {
+                    "A": "Sadece belirli action'larda çalışır.",
+                    "B": "Yalnızca admin yetkilendirmesinde kullanılır.",
+                    "C": "Tüm controller ve action'lar için geçerlidir.",
+                    "D": "Sadece Result filtrelerinden sonra çalışır.",
+                    "E": "Sadece hata durumlarında aktif olur."
+                },
+                answer: "C"
+            },
+            {
+                question: "Soru 58: Controller-level filtrelerin tanımlandığı yer aşağıdakilerden hangisidir?",
+                options: {
+                    "A": "Startup.cs içinde",
+                    "B": "Controller sınıfının üzerine attribute olarak",
+                    "C": "Action method'un içine gömülü",
+                    "D": "View dosyasında",
+                    "E": "web.config içinde"
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 59: Action-level filtrelerin controller-level filtrelere göre avantajı nedir?",
+                options: {
+                    "A": "Daha genel davranış sağlar.",
+                    "B": "Sadece global olarak uygulanır.",
+                    "C": "Daha spesifik ve hedefe yönelik kontrol sağlar.",
+                    "D": "Daha yüksek seviyede loglama yapar.",
+                    "E": "Sadece caching işlemlerinde kullanılır."
+                },
+                answer: "C"
+            },
+            {
+                question: "Soru 60: Birden fazla filtre aynı seviyede tanımlandığında çalışma sırası nasıl belirlenir?",
+                options: {
+                    "A": "Alfabetik sıraya göre",
+                    "B": "Attribute eklenme sırasına göre",
+                    "C": "Controller dosyasının adına göre",
+                    "D": "Framework tarafından rastgele seçilir",
+                    "E": "Kullanıcı rolüne göre değişir"
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 61: Konsol Uygulaması (Console App) proje şablonu, hangi işletim sistemlerinde çalışabilen uygulamalar oluşturmak için kullanılır?",
+                options: {
+                    "A": "Yalnızca Windows",
+                    "B": "Yalnızca Windows ve macOS",
+                    "C": "Windows, Linux ve macOS",
+                    "D": "Yalnızca Linux ve macOS",
+                    "E": "Yalnızca Windows ve Linux"
+                },
+                answer: "C"
+            },
+            {
+                question: "Soru 62: Konsol uygulamalarının kullanıcı arayüzü (UI) açısından en belirgin özelliği nedir?",
+                options: {
+                    "A": "Zengin ve grafiksel bir arayüze sahip olmaları",
+                    "B": "Yalnızca web tabanlı bir arayüz kullanmaları",
+                    "C": "Genellikle grafiksel bir arayüze (UI) sahip olmamaları",
+                    "D": "Mobil cihazlara özel bir arayüze sahip olmaları",
+                    "E": "Sadece Windows Forms arayüzünü kullanmaları"
+                },
+                answer: "C"
+            },
+            {
+                question: "Soru 63: Bir konsol uygulamasının girdileri ve çıktıları açısından temel çalışma prensibi nedir?",
+                options: {
+                    "A": "Kullanıcıdan anlık grafiksel veri alır ve veritabanı oluşturur.",
+                    "B": "Önceden belirlenmiş parametreler alır, bunlara göre farklı işlemler yapar ve genellikle bilgi niteliğinde çıktılar sunar.",
+                    "C": "Sadece metin dosyalarını okur ve resim dosyaları oluşturur.",
+                    "D": "Web servislerinden JSON verisi alır ve HTML sayfası oluşturur.",
+                    "E": "Hiçbir parametre almadan çalışır ve sadece hata mesajı üretir."
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 64: Visual Studio 2022 kurulumu sırasında \"Workloads\" (İş yükleri) sekmesinde \".NET desktop development\" seçeneği işaretlendiğinde, \"Installation details\" (Kurulum detayları) bölümünde \"Included\" (Dahil edilenler) arasında hangi araçlar listelenmektedir?",
+                options: {
+                    "A": ".NET Multi-platform App Ul development ve Python development",
+                    "B": "Azure development ve Node.js development",
+                    "C": "Yalnızca .NET 5.0 Runtime ve .NET 6.0 Runtime",
+                    "D": ".NET desktop development tools, .NET Framework 4.7.2 development tools, C# and Visual Basic",
+                    "E": "ASP.NET and web development ve Data storage and processing"
+                },
+                answer: "D"
+            },
+            {
+                question: "Soru 65: Visual Studio'da \"Yeni projenizi yapılandırın\" ekranında, oluşturulacak konsol uygulaması için ayarlanması gereken üç temel bilgi nedir?",
+                options: {
+                    "A": "Proje adı, Konum ve Çerçeve (Framework)",
+                    "B": "Proje adı, Konum ve Çözüm adı",
+                    "C": "Çerçeve (Framework), Kimlik doğrulama türü ve Proje adı",
+                    "D": "Konum, Çözüm adı ve Platform",
+                    "E": "Proje adı, Dil ve İş yükü (Workload)"
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 66: Oluşturulan bir konsol projesinin Program.cs dosyasındaki Main metodu içinde varsayılan olarak hangi kod satırı yer almaktadır?",
+                options: {
+                    "A": "Console.Read();",
+                    "B": "return 0;",
+                    "C": "System.Start();",
+                    "D": "Console.WriteLine(\"Hello, World!\");",
+                    "E": "Main(args);"
+                },
+                answer: "D"
+            },
+            {
+                question: "Soru 67: Sunumda, konsol uygulamalarının olası bir kullanım alanı olarak \"Canlı Maç Skorlarını Güncelleme\" işlemi talep üzerine (on-demand) yapıldığında hangi ikilem sorgulanmaktadır?",
+                options: {
+                    "A": "Veritabanı maliyetinin yüksek olup olmayacağı",
+                    "B": "Sunucu yükünün artıp artmayacağı",
+                    "C": "Kritik bir anlık müdahale mi, yoksa bir gecikme felaketi mi olduğu",
+                    "D": "Kullanıcı arayüzünün gerekip gerekmediği",
+                    "E": "Mobil uygulama ile uyumlu olup olmayacağı"
+                },
+                answer: "C"
+            },
+            {
+                question: "Soru 68: RSS beslemeleri ile ilgili olarak, bir konsol uygulamasının hangi ihtiyacı karşılayabileceği veya hangi sorunu çözebileceği belirtilmektedir?",
+                options: {
+                    "A": "RSS beslemelerini tamamen engellemek",
+                    "B": "Yeni RSS beslemeleri oluşturmak",
+                    "C": "Haberleri otomatik olarak sosyal medyada paylaşmak",
+                    "D": "İlgilenilen anahtar kelimelerle haberleri filtreleyerek dijital dağınıklığı temizlemek",
+                    "E": "RSS beslemelerini görsel bir arayüzde göstermek"
+                },
+                answer: "D"
+            },
+            {
+                question: "Soru 69: Bir Class Library (Sınıf Kütüphanesi) projesinin oluşturulma amacı aşağıdakilerden hangisini en doğru şekilde açıklar?",
+                options: {
+                    "A": "Uygulamanın veritabanı işlemlerini doğrudan yönetmek için özel SQL bağlantıları oluşturmak",
+                    "B": "Yalnızca kullanıcı arayüzü (UI) öğelerini tanımlayarak grafiksel bileşen üretmek",
+                    "C": "Tekrar kullanılabilir bileşenler veya iş mantığı sınıfları tanımlayarak farklı projelerde ortak kod kullanımını sağlamak",
+                    "D": "Uygulamanın çalışma zamanında dinamik olarak derlenmesini sağlamak",
+                    "E": "Yalnızca API uç noktalarını (endpoint) barındırmak ve HTTP isteklerini yönetmek"
+                },
+                answer: "C"
+            },
+            {
+                question: "Soru 70: .NET platformunda oluşturulan bir Class Library (Sınıf Kütüphanesi) projesi hangi durumda kullanılabilir?",
+                options: {
+                    "A": "Sadece aynı çözüm (solution) içindeki masaüstü uygulamaları tarafından referans verildiğinde",
+                    "B": "ASP.NET, WPF, MAUI gibi .NET çalışma zamanı (CLR) ile uyumlu tüm uygulama türleri tarafından referans edilip çalıştırılabildiğinde",
+                    "C": "Yalnızca .NET Framework 4.x sürümleriyle oluşturulmuş eski projelerde kullanılabildiğinde",
+                    "D": "Yalnızca test projelerinde dış bağımlılık olarak eklenebildiğinde",
+                    "E": "Sadece NuGet paketleri aracılığıyla dış projelere dağıtılabildiğinde"
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 71: Aşağıdakilerden hangisi IIS (Internet Information Services) hakkında doğru ve teknik açıdan en kapsamlı ifadedir?",
+                options: {
+                    "A": "ASP.NET uygulamalarını barındırabilen, güvenlik, loglama ve process yönetimi sağlayan bir Windows tabanlı web sunucusudur.",
+                    "B": "Microsoft tarafından geliştirilen, yalnızca HTTP protokolünü destekleyen ve yalnızca Windows işletim sisteminde çalışan bir web sunucusudur.",
+                    "C": "Açık kaynak kodlu, Linux tabanlı ve sadece statik içerik sunmak için kullanılan bir web barındırma aracıdır.",
+                    "D": ".NET Core projeleriyle uyumlu değildir çünkü platform bağımsız çalışmayı desteklemez.",
+                    "E": "Yalnızca Visual Studio ortamında çalışan yerel bir geliştirme sunucusudur."
+                },
+                answer: "A"
+            },
+            {
+                question: "Soru 72: Kestrel, .NET Core uygulamalarında kullanılan web sunucularından biridir. Aşağıdakilerden hangisi Kestrel hakkında doğru bir ifadedir?",
+                options: {
+                    "A": "Sadece Windows ortamında çalışan ve IIS'e bağımlı bir sunucu mimarisidir.",
+                    "B": "Microsoft tarafından geliştirilmiş, açık kaynaklı, hafif ve platformdan bağımsız bir web sunucusudur.",
+                    "C": "Yüksek performans için yalnızca statik dosyaları servis eder, dinamik istekleri desteklemez.",
+                    "D": "IIS üzerinde çalışan uygulamaların derlenmesini otomatik yöneten bir modüldür.",
+                    "E": "Kestrel yalnızca geliştirme ortamında kullanılabilir, üretim (production) ortamında çalışmaz."
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 73: Aşağıdakilerden hangisi Entity Framework ile kullanılan ORM modelleme yaklaşımlarından biri değildir?",
+                options: {
+                    "A": "Database First",
+                    "B": "Model First",
+                    "C": "Code First",
+                    "D": "Service First",
+                    "E": "Hepsi ORM yaklaşımlarıdır"
+                },
+                answer: "D"
+            },
+            {
+                question: "Soru 74: \"Veritabanı şeması oluşturulmadan önce model tasarlanır, ardından bu modelden SQL üretilerek veritabanı oluşturulur.\" ifadesi hangi ORM yaklaşımını tanımlar?",
+                options: {
+                    "A": "Database First",
+                    "B": "Model First",
+                    "C": "Code First",
+                    "D": "Schema First",
+                    "E": "Design First"
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 75: AutoMapper kütüphanesi hangi yollarla .NET projesine eklenebilir?",
+                options: {
+                    "A": "Yalnızca manuel DLL ekleyerek",
+                    "B": "Sadece Visual Studio eklentisiyle",
+                    "C": "NuGet üzerinden veya install-package AutoMapper komutuyla",
+                    "D": "Entity Framework kurulumuyla birlikte otomatik olarak",
+                    "E": "Sadece JSON dosyaları üzerinden"
+                },
+                answer: "C"
+            },
+            {
+                question: "Soru 76: AutoMapper'da kaynak sınıf ve hedef sınıf özellik isimleri farklı olduğunda ne yapılabilir?",
+                options: {
+                    "A": "Eşleme işlemi başarısız olur",
+                    "B": "ForMember() metodu ile manuel dönüşüm tanımlanabilir",
+                    "C": "Sadece aynı isimde özellikler aktarılır, diğerleri silinir",
+                    "D": "Otomatik olarak hata verir",
+                    "E": "Mapper sınıfı yeniden yazılmalıdır"
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 77: .NET Framework hangi işletim sistemi üzerinde çalışır?",
+                options: {
+                    "A": "macOS",
+                    "B": "Linux",
+                    "C": "Windows",
+                    "D": "Android",
+                    "E": "iOS"
+                },
+                answer: "C"
+            },
+            {
+                question: "Soru 78: .NET Core'un en önemli avantajlarından biri aşağıdakilerden hangisidir?",
+                options: {
+                    "A": "Sadece Windows'ta çalışması",
+                    "B": "Kapalı kaynaklı olması",
+                    "C": "Platform bağımlı olması",
+                    "D": "Platformlar arası çalışabilmesi",
+                    "E": "Sadece masaüstü uygulamalarını desteklemesi."
+                },
+                answer: "D"
+            },
+            {
+                question: "Soru 79: Aşağıdakilerden hangisi .NET Framework'ün bir bileşenidir?",
+                options: {
+                    "A": "CLR (Common Language Runtime)",
+                    "B": "JVM (Java Virtual Machine)",
+                    "C": "Node.js",
+                    "D": "Docker",
+                    "E": "React"
+                },
+                answer: "A"
+            },
+            {
+                question: "Soru 80: .NET Core aşağıdaki dillerden hangisini destekler?",
+                options: {
+                    "A": "C#",
+                    "B": "Python",
+                    "C": "Java",
+                    "D": "Swift",
+                    "E": "PHP"
+                },
+                answer: "A"
+            },
+            {
+                question: "Soru 81: .NET Framework ile .NET Core arasındaki temel farklardan biri aşağıdakilerden hangisidir?",
+                options: {
+                    "A": ".NET Framework açık kaynaklıdır, .NET Core değildir.",
+                    "B": ".NET Core sadece masaüstü uygulamalarını destekler.",
+                    "C": ".NET Core platform bağımsızdır, .NET Framework yalnızca Windows'ta çalışır.",
+                    "D": ".NET Framework mobil uygulamalar için geliştirilmiştir.",
+                    "E": "Her ikisi de sadece Linux üzerinde çalışır."
+                },
+                answer: "C"
+            },
+            {
+                question: "Soru 82: MVC yapısında View hangi amaçla kullanılır?",
+                options: {
+                    "A": "Veritabanı işlemlerini yapar",
+                    "B": "Kullanıcıya arayüz sunar",
+                    "C": "Proje ayarlarını yapar",
+                    "D": "Controller yönetir",
+                    "E": "Routing işlemi yapar"
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 83: Razor View Engine hangi dosya uzantısı ile çalışır?",
+                options: {
+                    "A": ".html",
+                    "B": ".cs",
+                    "C": ".config",
+                    "D": ".cshtml",
+                    "E": ".xml"
+                },
+                answer: "D"
+            },
+            {
+                question: "Soru 84: Razor Syntax içinde C# yazmak için hangi işaret kullanılır?",
+                options: {
+                    "A": "#",
+                    "B": "$",
+                    "C": "@",
+                    "D": "%",
+                    "E": "&"
+                },
+                answer: "C"
+            },
+            {
+                question: "Soru 85: Controller eklemek için Visual Studio'da hangi adım izlenir?",
+                options: {
+                    "A": "Tools → Add Tool",
+                    "B": "Controllers → Add Controller",
+                    "C": "Models → Add → Class",
+                    "D": "wwwroot → Add File",
+                    "E": "Build Controller Ekle"
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 86: EF Core'da AsNoTracking() ne amaçla kullanılır?",
+                options: {
+                    "A": "SaveChanges'in otomatik çalışmasını sağlar",
+                    "B": "Veriyi takip etmeden, daha performanslı şekilde sadece okuma amaçlı çekmek için kullanılır",
+                    "C": "Migration işlemlerini hızlandırmak için kullanılır",
+                    "D": "Lazy Loading'i zorunlu hale getirir",
+                    "E": "DbContext'in ömrünü uzatır"
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 87: Aşağıdakilerden hangisi Eager Loading yöntemidir?",
+                options: {
+                    "A": "Load()",
+                    "B": "virtual navigation",
+                    "C": "Include() ve ThenInclude()",
+                    "D": "ToView()",
+                    "E": "HasData()"
+                },
+                answer: "C"
+            },
+            {
+                question: "Soru 88: Bir One-to-Many ilişki Fluent API ile nasıl tanımlanır?",
+                options: {
+                    "A": "HasMany().WithOne()",
+                    "B": "HasOne().WithOne()",
+                    "C": "HasMany().WithMany()",
+                    "D": "ToTable().WithData()",
+                    "E": "Include().ThenInclude()"
+                },
+                answer: "A"
+            },
+            {
+                question: "Soru 89: EF Core Migration için kullanılan bir komut aşağıdakilerden hangisidir?",
+                options: {
+                    "A": "Add-Role",
+                    "B": "Update-Database",
+                    "C": "Set-Migration",
+                    "D": "Apply-Context",
+                    "E": "Generate-Seed"
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 90: DbContext neden ASP.NET Core projelerinde Scoped olarak eklenmelidir?",
+                options: {
+                    "A": "Her istek (request) boyunca tek context kullanılsın ve veri tutarlılığı sağlansın diye",
+                    "B": "Her entity için ayrı context açılsın diye",
+                    "C": "Uygulama hiç kapanmasın diye",
+                    "D": "Trace logları otomatik kaydedilsin diye",
+                    "E": "Migration'lar arka planda otomatik çalışsın diye"
+                },
+                answer: "A"
+            },
+            {
+                question: "Soru 91: Dependency Injection (Bağımlılık Enjeksiyonu) nedir?",
+                options: {
+                    "A": "Bir sınıfın bağımlılıklarını doğrudan içinde oluşturmasını sağlayan bir tekniktir",
+                    "B": "Sınıfların bağımlılıklarını harici bir kaynaktan enjekte ederek gevşek bağlı (loosely coupled) kod yazmayı sağlayan bir tasarım modelidir",
+                    "C": "Sınıfların yalnızca tek bir bağımlılığa sahip olmasını zorunlu kılar",
+                    "D": "Veritabanı bağlantılarını otomatik olarak yöneten bir yöntemdir",
+                    "E": "Nesne yönelimli programlamada yalnızca soyut sınıfların kullanımına izin verir"
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 92: Inversion of Control (IoC) prensibinin temel fikri nedir?",
+                options: {
+                    "A": "Sınıfların bağımlılıklarını kendi içinde oluşturması gerektiğidir",
+                    "B": "Kontrolün sınıftan alınarak harici bir konteynere veya framework'e devredilmesidir",
+                    "C": "Sınıfların yalnızca tek bir metot kullanabilmesidir",
+                    "D": "Tüm bağımlılıkların manuel olarak oluşturulması gerektiğidir",
+                    "E": "Bağımlılıkların yalnızca property injection ile enjekte edilebilmesidir"
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 93: Constructor Injection yöntemi neden sıkça tercih edilir?",
+                options: {
+                    "A": "Bağımlılıkların opsiyonel olmasını sağlar",
+                    "B": "Bağımlılığın zorunlu olduğunu açıkça belirtir ve sınıfın oluşturulması sırasında enjeksiyonu garanti eder",
+                    "C": "Bağımlılıkları yalnızca test sırasında kullanır",
+                    "D": "Bağımlılıkların otomatik olarak veritabanından çekilmesini sağlar",
+                    "E": "Sınıfın yalnızca bir bağımlılığa sahip olmasını zorunlu kılar"
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 94: ASP.NET Core'da Dependency Injection Konteyneri hangi dosyada servislerin kaydını yapar?",
+                options: {
+                    "A": "HomeController.cs",
+                    "B": "Program.cs",
+                    "C": "Startup.cs (eski .NET sürümlerinde)",
+                    "D": "Index.cshtml",
+                    "E": "appsettings.json"
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 95: Servis yaşam döngülerinden AddScoped() ne anlama gelir?",
+                options: {
+                    "A": "Uygulama boyunca yalnızca tek bir nesne oluşturulur",
+                    "B": "Her bağımlılık enjeksiyonunda yeni bir nesne oluşturulur",
+                    "C": "Bir web isteği (HTTP Request) boyunca tek bir nesne oluşturulur ve aynı nesne kullanılır",
+                    "D": "Nesneler yalnızca test sırasında oluşturulur",
+                    "E": "Nesneler yalnızca veritabanı bağlantıları için oluşturulur"
+                },
+                answer: "C"
+            },
+            {
+                question: "Soru 96: One-way databinding hakkında aşağıdakilerden hangisi doğrudur?",
+                options: {
+                    "A": "Kullanıcı UI'dan girdi yaptığında model otomatik güncellenir",
+                    "B": "Veri akışı sadece View → Model yönündedir",
+                    "C": "Veri akışı sadece Model → View yönündedir",
+                    "D": "Model ve View arasında çift yönlü senkronizasyon vardır",
+                    "E": "UI değiştiğinde model tarafında da aynı anda değişiklik olur"
+                },
+                answer: "C"
+            },
+            {
+                question: "Soru 97: Two-way databinding için hangi ifade yanlıştır?",
+                options: {
+                    "A": "Model ve View karşılıklı birbirini günceller",
+                    "B": "Form inputlarının kullanıldığı ekranlarda tercih edilir",
+                    "C": "Kullanıcı hatalı giriş yaparsa model yine de güncellenir (kontroller yapılmazsa)",
+                    "D": "Performans olarak her zaman one-way'den daha hızlıdır",
+                    "E": "Veriyi UI üzerinden değiştirmek mümkündür"
+                },
+                answer: "D"
+            },
+            {
+                question: "Soru 98: Aşağıdaki senaryolardan hangisi one-way binding için daha uygundur?",
+                options: {
+                    "A": "Kullanıcı kayıt formu",
+                    "B": "Sepete ürün ekleme sayfası",
+                    "C": "Profil güncelleme ekranı",
+                    "D": "Ürün listeleme ve detay görüntüleme sayfası",
+                    "E": "Şifre değiştirme ekranı"
+                },
+                answer: "D"
+            },
+            {
+                question: "Soru 99: Aşağıdakilerden hangisi databinding'in MVC mimarisine sağladığı faydalardan biri değildir?",
+                options: {
+                    "A": "Model ve UI arasındaki veri güncellemelerini azaltır",
+                    "B": "Gereksiz kod tekrarını engeller",
+                    "C": "Kullanıcı etkileşimini kontrol altında tutar",
+                    "D": "Controller'ın veri kontrolündeki rolünü tamamen ortadan kaldırır",
+                    "E": "Geliştirmeyi hızlandırır"
+                },
+                answer: "D"
+            },
+            {
+                question: "Soru 100: Aşağıdaki örneklerden hangisi Two-Way Binding kullanım senaryosudur?",
+                options: {
+                    "A": "Haber detay sayfası",
+                    "B": "Ürünlerin yalnızca gösterildiği listeleme sayfası",
+                    "C": "Banka hesap bakiyesi görüntüleme",
+                    "D": "Kullanıcı profil düzenleme formu",
+                    "E": "Sadece admin rapor ekranı görüntüleme"
+                },
+                answer: "D"
+            },
+            {
+                question: "Soru 101: Swagger nedir ve hangi amaçla kullanılır?",
+                options: {
+                    "A": "API belgelerinin otomatik olarak oluşturulmasını sağlamak",
+                    "B": "Sadece API testlerini yapmak",
+                    "C": "Sadece API geliştirmek",
+                    "D": "API'yi sadece tasarlamak",
+                    "E": "API'deki hata mesajlarını yönetmek"
+                },
+                answer: "A"
+            },
+            {
+                question: "Soru 102: Swagger UI nedir?",
+                options: {
+                    "A": "API'yi kullanıcı arayüzünde görsel olarak test etmek için kullanılan araç",
+                    "B": "API'yi sadece belgelemek için kullanılan bir araç",
+                    "C": "API'nin performansını ölçmek için kullanılan bir araç",
+                    "D": "API'nin veri tabanını yönetmek için kullanılan bir araç",
+                    "E": "API uç noktalarının isimlerini listelemek için kullanılan bir araç"
+                },
+                answer: "A"
+            },
+            {
+                question: "Soru 103: Swagger'da hangi bilgileri bulabilirsiniz?",
+                options: {
+                    "A": "API uç noktaları, HTTP metodları, parametreler ve yanıtlar",
+                    "B": "Sadece API'nin adı",
+                    "C": "API'nin yazılım dillerini",
+                    "D": "API'nin kullanıcı sayısını",
+                    "E": "API'nin geliştirilme süresi"
+                },
+                answer: "A"
+            },
+            {
+                question: "Soru 104: Swagger'ın code generation özelliği geliştiricilere ne tür bir avantaj sağlar?",
+                options: {
+                    "A": "API'nin sadece görsel arayüzünü oluşturur",
+                    "B": "API'nin güvenlik açıklarını otomatik olarak kapatır",
+                    "C": "Farklı dillerde otomatik olarak client ve server kodu üretebilir",
+                    "D": "API dokümanını PDF formatına dönüştürür",
+                    "E": "API çağrılarını manuel olarak test etmeye olanak tanır"
+                },
+                answer: "C"
+            },
+            {
+                question: "Soru 105: Swagger, API sürüm kontrolü konusunda geliştiricilere aşağıdakilerden hangisini sağlamaz?",
+                options: {
+                    "A": "API'nin farklı sürümlerini yönetebilme",
+                    "B": "Değişiklik geçmişini takip edebilme",
+                    "C": "Eski sürümlerle uyumluluk sağlama",
+                    "D": "API sürümlerini planlı şekilde yayınlama",
+                    "E": "Veritabanı yedekleme işlemlerini otomatikleştirme"
+                },
+                answer: "E"
+            },
+            {
+                question: "Soru 106: Bootstrap hangi firma tarafından geliştirilmiştir?",
+                options: {
+                    "A": "Oracle Corp.",
+                    "B": "Twitter",
+                    "C": "Meta",
+                    "D": "Google",
+                    "E": "Microsoft"
+                },
+                answer: "B"
+            },
+            {
+                question: "Soru 107: Aşağıdakilerden hangisi Bootstrap'in temel özelliklerinden değildir?",
+                options: {
+                    "A": "Grid Sistemi",
+                    "B": "Hazır Bileşenler",
+                    "C": "Duyarlılık",
+                    "D": "CSS Yazma Zorunluluğu",
+                    "E": "Dokümantasyon Desteği"
+                },
+                answer: "D"
+            },
+            {
+                question: "Soru 108: Duyarlı ızgara sistemi sayfayı kaç sütunluk yapıya böler?",
+                options: {
+                    "A": "4",
+                    "B": "8",
+                    "C": "12",
+                    "D": "16",
+                    "E": "20"
+                },
+                answer: "C"
+            },
+            {
+                question: "Soru 109: Bir web sitesinde Bootstrap kullanmak için aşağıdakilerden hangisinin yapılması gerekir?",
+                options: {
+                    "A": "Bootstrap dosyalarını HTML sayfasına eklemek",
+                    "B": "Sadece JavaScript dosyalarını silmek",
+                    "C": "İnternet bağlantısını kapatmak",
+                    "D": "Yalnızca .NET dosyalarını değiştirmek",
+                    "E": "CSS dosyalarını tamamen kaldırmak"
+                },
+                answer: "A"
+            },
+            {
+                question: "Soru 110: _Layout.cshtml dosyasına Bootstrap eklendiğinde ne olur?",
+                options: {
+                    "A": "Sadece giriş sayfası değişir.",
+                    "B": "Tüm sayfalarda Bootstrap tasarımı kullanılabilir.",
+                    "C": "Proje dosyaları silinir.",
+                    "D": "İnternet bağlantısı kesilir.",
+                    "E": "Bootstrap çalışmaz hale gelir."
+                },
+                answer: "B"
+            }
+        ];
+
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let answered = false;
+        
+        // DOM elementlerini seçme
+        const questionCounterEl = document.getElementById('question-counter');
+        const questionTextEl = document.getElementById('question-text');
+        const optionsListEl = document.getElementById('options-list');
+        const feedbackTextEl = document.getElementById('feedback-text');
+        const nextBtnEl = document.getElementById('next-btn');
+        const quizBodyEl = document.getElementById('quiz-body');
+        const scoreContainerEl = document.getElementById('score-container');
+        const scoreTextEl = document.getElementById('score-text');
+        const gradeTextEl = document.getElementById('grade-text');
+        const restartBtnEl = document.getElementById('restart-btn');
+
+        // Mevcut soruyu ekrana yükler
+        function loadQuestion() {
+            answered = false;
+            nextBtnEl.classList.add('hidden');
+            feedbackTextEl.textContent = '';
+            feedbackTextEl.className = 'text-base font-semibold';
+
+            if (currentQuestionIndex < questions.length) {
+                const q = questions[currentQuestionIndex];
+                
+                // Sayaç güncelleme
+                questionCounterEl.textContent = `Soru ${currentQuestionIndex + 1} / ${questions.length}`;
+                
+                // Soru metni
+                questionTextEl.textContent = q.question;
+                
+                // Seçenekleri oluşturma
+                optionsListEl.innerHTML = ''; // Seçenekleri temizle
+                Object.keys(q.options).forEach(key => {
+                    const li = document.createElement('li');
+                    li.innerHTML = `<button 
+                        class="option-btn w-full text-left p-4 bg-gray-100 rounded-lg text-gray-700 focus:outline-none" 
+                        data-answer="${key}">
+                        <span class="font-bold mr-2">${key}.</span> ${q.options[key]}
+                    </button>`;
+                    li.querySelector('button').addEventListener('click', handleAnswer);
+                    optionsListEl.appendChild(li);
+                });
+            } else {
+                showResults();
+            }
+        }
+
+        // Kullanıcı bir cevap seçtiğinde çalışır
+        function handleAnswer(event) {
+            if (answered) return;
+
+            answered = true;
+            const selectedButton = event.target.closest('button');
+            const selectedAnswer = selectedButton.dataset.answer;
+            const correctAnswer = questions[currentQuestionIndex].answer;
+            
+            // Tüm butonları devre dışı bırak
+            document.querySelectorAll('.option-btn').forEach(btn => {
+                btn.disabled = true;
+                btn.classList.add('opacity-70');
+                btn.classList.remove('hover:bg-gray-200'); // Hover efektini kaldır
+            });
+
+            // Doğru/Yanlış sınıflandırması
+            if (selectedAnswer === correctAnswer) {
+                score++;
+                selectedButton.classList.remove('bg-gray-100', 'text-gray-700');
+                selectedButton.classList.add('correct');
+                feedbackTextEl.textContent = 'Doğru! Tebrikler.';
+                feedbackTextEl.classList.add('text-green-600');
+                feedbackTextEl.classList.remove('text-red-600');
+            } else {
+                selectedButton.classList.remove('bg-gray-100', 'text-gray-700');
+                selectedButton.classList.add('incorrect');
+                
+                // Doğru cevabı bul ve işaretle
+                const correctButton = document.querySelector(`[data-answer="${correctAnswer}"]`);
+                if (correctButton) {
+                    correctButton.classList.remove('bg-gray-100', 'text-gray-700');
+                    correctButton.classList.add('correct');
+                    correctButton.classList.remove('opacity-70'); // Doğru cevabı daha belirgin yap
+                }
+
+                feedbackTextEl.textContent = `Yanlış. Doğru cevap: ${correctAnswer}.`;
+                feedbackTextEl.classList.add('text-red-600');
+                feedbackTextEl.classList.remove('text-green-600');
+            }
+
+            // Sonraki Soru butonunu göster
+            nextBtnEl.classList.remove('hidden');
+        }
+
+        // Sonraki soruya geçiş
+        function nextQuestion() {
+            currentQuestionIndex++;
+            loadQuestion();
+        }
+        
+        // Sonuçları gösterir
+        function showResults() {
+            quizBodyEl.classList.add('hidden');
+            scoreContainerEl.classList.remove('hidden');
+            nextBtnEl.classList.add('hidden');
+            feedbackTextEl.textContent = '';
+            questionCounterEl.textContent = `Test Bitti`;
+
+            const wrongAnswers = questions.length - score;
+            const successRate = (score / questions.length) * 100;
+            let gradeMessage = "";
+            let gradeColor = "";
+
+            if (successRate >= 90) {
+                gradeMessage = "Mükemmel! Konuya tamamen hakimsiniz.";
+                gradeColor = "text-green-600";
+            } else if (successRate >= 70) {
+                gradeMessage = "Çok İyi! Bazı ufak eksikleriniz var.";
+                gradeColor = "text-yellow-600";
+            } else if (successRate >= 50) {
+                gradeMessage = "Geliştirilebilir. Temel bilgileri tekrar etmeniz faydalı olacaktır.";
+                gradeColor = "text-orange-600";
+            } else {
+                gradeMessage = "Tekrar gözden geçirmelisiniz. Konulara daha fazla odaklanın.";
+                gradeColor = "text-red-600";
+            }
+
+            scoreTextEl.textContent = `Doğru: ${score} / Yanlış: ${wrongAnswers} (Başarı: %${successRate.toFixed(2)})`;
+            gradeTextEl.textContent = gradeMessage;
+            gradeTextEl.classList.add(gradeColor);
+            gradeTextEl.classList.remove('text-gray-600');
+        }
+
+        // Testi yeniden başlatır
+        function restartQuiz() {
+            currentQuestionIndex = 0;
+            score = 0;
+            quizBodyEl.classList.remove('hidden');
+            scoreContainerEl.classList.add('hidden');
+            loadQuestion();
+        }
+
+        // Olay dinleyicileri
+        nextBtnEl.addEventListener('click', nextQuestion);
+        restartBtnEl.addEventListener('click', restartQuiz);
+
+        // Uygulamayı başlat
+        document.addEventListener('DOMContentLoaded', loadQuestion);
+
+    </script>
+</body>
+</html>
